@@ -1,0 +1,20 @@
+O ElzinidRGB e distribuido sob a GNU GPL versao 3 (codigo-fonte\LICENSE).
+O codigo-fonte completo do ElzinidRGB esta na pasta codigo-fonte.
+
+Programas incluidos, sem alteracoes:
+
+- turing-smart-screen-python (GPL-3.0) - parte usada em codigo-fonte\vendor
+  https://github.com/mathoudebine/turing-smart-screen-python
+  commit 36ebc0a87729d7142bde2d3147e6fad5414bd75f
+- Lista de teclados e comandos: monsgeek-akko-linux (GPL-3.0)
+  https://github.com/echtzeit-solutions/monsgeek-akko-linux
+- OpenRGB 1.1 (GPL-2.0, texto em codigo-fonte\LICENSE-GPL2) - pasta OpenRGB
+  Codigo-fonte: https://github.com/CalcProgrammer1/OpenRGB/releases/tag/release_1.1
+  Inclui Qt 6 (LGPL-3.0): https://download.qt.io/official_releases/qt/
+- FFmpeg 9.1 full build de gyan.dev (GPL-3.0) - pasta ffmpeg
+  Codigo-fonte: https://github.com/FFmpeg/FFmpeg/commit/74e4393595
+  Detalhes da compilacao: ffmpeg\README.txt e https://www.gyan.dev/ffmpeg/builds/
+- Microsoft Visual C++ Runtime (redistribuivel da Microsoft)
+- Python 3.13 (PSF), CustomTkinter (MIT), Pillow (MIT-CMU), NumPy (BSD),
+  psutil (BSD), pyserial (BSD), openrgb-python (GPL-3.0), pystray (LGPL-3.0),
+  hidapi (BSD/GPL-3.0), PyInstaller (GPL-2.0 com excecao)

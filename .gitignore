@@ -1,0 +1,5 @@
+chave_privada/
+*.pem
+config.json
+logs/
+__pycache__/

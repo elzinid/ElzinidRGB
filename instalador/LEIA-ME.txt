@@ -1,0 +1,31 @@
+ElzinidRGB - luzes do PC e telinha redonda em um lugar so
+
+O QUE FUNCIONA
+- Ventoinhas, placa-mae, teclado, mouse, memoria, placa de video e outras luzes
+  que o OpenRGB reconhecer (lista em https://openrgb.org/devices.html).
+- Telinha de water cooler: so o modelo redondo de 2,1" (Turing / TURZX).
+- Teclados magneticos Akko, MonsGeek, Ajazz, Attack Shark e outros com o mesmo
+  chip, pelo cabo USB.
+
+ANTES DE USAR
+- Feche outros programas de luz (SignalRGB, MSI Center, iCUE, TURZX...).
+  Dois programas ao mesmo tempo brigam pelas luzes.
+
+SE ALGUMA LUZ NAO APARECER
+- Na aba Ajustes, clique em "Copiar relatorio" e mande para quem te passou o app.
+- Memoria RAM e algumas placas-mae precisam do driver PawnIO (https://pawnio.eu)
+  e de abrir o ElzinidRGB como administrador. Ele mexe fundo no Windows: instale
+  so se quiser essas luzes.
+
+SE AS CORES SAIREM TROCADAS OU O EFEITO FICAR TORTO
+- Na aba Ajustes, clique em "Acertar ventoinhas e fitas". Acerte cada conector:
+  o app acende uma cor e voce responde qual apareceu.
+
+ATUALIZACOES
+- Uma vez por dia o app ve na internet se ha versao nova. Se houver, aparece o
+  botao "Atualizar". Nada e instalado sem voce clicar.
+
+PARA REMOVER
+- Configuracoes do Windows > Aplicativos > ElzinidRGB > Desinstalar.
+
+Programa feito por hobby, sem garantia. Use por sua conta e risco.
