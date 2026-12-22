@@ -1,5 +1,5 @@
 """Versão do app e de onde vêm as atualizações."""
-VERSAO = "1.4"
+VERSAO = "1.6"
 # Pasta na internet com atualizacao.json, .sig e .zip. Vazio = atualização desligada.
 SITE = "https://github.com/elzinid/ElzinidRGB/releases/latest/download/"
 # Chave pública (RSA 3072) que confere as atualizações. A privada fica só com o autor.

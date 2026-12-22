@@ -63,6 +63,9 @@ class App:
             pystray.MenuItem("Abrir painel", lambda: self.ui_q.put(self.open_panel), default=True),
             pystray.MenuItem(lambda i: "Desligar LEDs" if self.cfg["leds"]["ligado"] else "Ligar LEDs",
                              lambda: self.ui_q.put(self.toggle_leds)),
+            pystray.MenuItem(lambda i: "Desligar ventoinhas" if self.cfg["leds"]["ligado"] and self.cfg["leds"]["ventoinhas_ligadas"]
+                             else "Ligar ventoinhas",
+                             lambda: self.ui_q.put(self.toggle_ventoinhas)),
             pystray.MenuItem(lambda i: "Desligar tela" if self.cfg["tela"]["ligada"] else "Ligar tela",
                              lambda: self.ui_q.put(self.toggle_screen)),
             pystray.Menu.SEPARATOR,
@@ -109,6 +112,15 @@ class App:
         self._sync_panel()
         self.apply_leds()
 
+    def toggle_ventoinhas(self):
+        L = self.cfg["leds"]
+        acesas = L["ligado"] and L["ventoinhas_ligadas"]
+        L["ventoinhas_ligadas"] = not acesas
+        L["ligado"] = L["ligado"] or not acesas         # com tudo apagado, ligar as ventoinhas liga o app
+        self.save()
+        self._sync_panel()
+        self.apply_leds()
+
     def toggle_screen(self):
         self.cfg["tela"]["ligada"] = not self.cfg["tela"]["ligada"]
         self.save()
@@ -136,6 +148,7 @@ class App:
             self.panel = Painel(self)
             self.panel.protocol("WM_DELETE_WINDOW", self._close_panel)
             threading.Thread(target=self._aquecer, daemon=True).start()
+        self.leds.painel_aberto(self.cfg["leds"]["fitas"], True)
         self.panel.deiconify()
         self.panel.lift()
         self.panel.focus_force()
@@ -145,6 +158,76 @@ class App:
             self.leds.aquecer(self.cfg["leds"].get("fechar_openrgb", True))
         except Exception as e:
             self._post_status(f"Luzes: {e}")
+
+    def procurar_fita(self, pronto):
+        """pronto(): chamado na interface quando a busca acaba."""
+        self.status_var.set("Procurando fita Bluetooth...")
+
+        def worker():
+            from . import fitas
+            try:
+                achadas, erro = fitas.procurar(), None
+            except Exception as e:
+                log.exception("Busca de fita")
+                achadas, erro = [], e
+            self.ui_q.put(lambda: self._achou_fita(achadas, erro, pronto))
+        threading.Thread(target=worker, daemon=True).start()
+
+    def _achou_fita(self, achadas, erro, pronto):
+        from .fitas import NOME
+        L = self.cfg["leds"]
+        novas = [e for e, _ in achadas if e not in L["fitas"].values()]
+        if erro:
+            self.status_var.set("Não consegui usar o Bluetooth. Veja se ele está ligado no Windows")
+        elif novas:
+            n, i = NOME, 2
+            while n in L["fitas"]:
+                n, i = f"{NOME} {i}", i + 1
+            L["fitas"][n], L["tipos"][n], L["dispositivos"][n] = novas[0], "LEDSTRIP", False
+            L["separados"][n] = {"efeito": "fixo", "cor": "#FFFFFF", "brilho": 50}
+            self.save()
+            self._refresh_devices(list(dict.fromkeys([*(self.leds.device_names or L["dispositivos"]), n])))
+            self.apply_leds()
+            self.status_var.set("Fita adicionada. Ela deve acender em branco" if len(novas) == 1 else
+                                "Adicionei a fita mais próxima. Se não for a sua, clique em Remover")
+        elif achadas:
+            self.status_var.set("Essa fita já está na lista")
+        else:
+            self.status_var.set("Nenhuma fita achada. Ligue a fita e feche o MR Star no celular")
+        pronto()
+
+    def remover_fita(self, n):
+        L = self.cfg["leds"]
+        for k in ("fitas", "tipos", "dispositivos", "separados", "brilhos"):
+            L[k].pop(n, None)
+        self.save()
+        self._refresh_devices([x for x in (self.leds.device_names or L["dispositivos"]) if x != n], vazio=True)
+        self.apply_leds()
+
+    def testar_sincronia(self):
+        """Tudo pisca junto por 15 s, para a pessoa ver se a fita está adiantada ou atrasada."""
+        L = self.cfg["leds"]
+        cfg = {**L, "ligado": True, "ventoinhas_ligadas": True, "efeito": "piscar", "cor": "#FFFFFF", "velocidade": 70,
+               "brilho": max(40, L["brilho"]), "brilhos": {}, "dispositivos": {n: True for n in L["dispositivos"]},
+               "conectores": {k: {i: v for i, v in a.items() if i != "luz"} for k, a in L["conectores"].items()}}
+        self.status_var.set("Tudo pisca junto por 15 segundos. Mexa em Adiantar até a fita piscar igual")
+
+        def worker():
+            try:
+                self.leds.apply(cfg)
+            except Exception as e:
+                log.exception("Teste da fita")
+                self._post_status(f"Não consegui testar: {e}")
+        threading.Thread(target=worker, daemon=True).start()
+        if self._fim_teste:
+            self.root.after_cancel(self._fim_teste)
+        self._fim_teste = self.root.after(15000, self.apply_leds)
+
+    _fim_teste = None
+
+    def testar_tela(self):
+        self.leds.testar_tela()
+        self.status_var.set("Esquerda vermelha, em cima verde, direita azul. Trocado? Ligue Inverter lados")
 
     def testar_conector(self, aparelho, zona, canal):
         cfg = dict(self.cfg["leds"])
@@ -229,6 +312,7 @@ class App:
     def _close_panel(self):
         import customtkinter as ctk
         p, self.panel = self.panel, None
+        self.leds.painel_aberto(self.cfg["leds"]["fitas"], False)
         ctk.ScalingTracker.window_widgets_dict.pop(p, None)
         ctk.ScalingTracker.window_dpi_scaling_dict.pop(p, None)
         p.destroy()
@@ -239,8 +323,8 @@ class App:
         if self.panel is not None:
             self.panel.sincronizar()
 
-    def _refresh_devices(self, names):
-        if self.panel is not None and names:
+    def _refresh_devices(self, names, vazio=False):
+        if self.panel is not None and (names or vazio):
             self.panel.dispositivos(names)
 
     # ---------- execução ----------

@@ -20,7 +20,7 @@ def _placa():
         return "?"
 
 
-def montar(devices, erro=""):
+def montar(devices, erro="", fitas=0):
     pawn = os.path.isdir(os.path.join(os.environ.get("ProgramFiles", r"C:\Program Files"), "PawnIO"))
     l = ["ElzinidRGB - relatório de aparelhos", f"Placa-mãe: {_placa()}",
          f"Driver PawnIO: {'sim' if pawn else 'não'}", "", "LUZES QUE O OPENRGB ACHOU"]
@@ -35,7 +35,7 @@ def montar(devices, erro=""):
     l += ["", "TECLADOS DA FAMÍLIA AKKO"]
     kb = keyboard._candidatos()
     l += [f"  3151:{pid:04X} id {i}: {MODELOS.get(i, 'modelo ainda não incluído')}" for _, pid, i in kb] or ["  nenhum"]
-    l += ["", "APARELHOS USB"]
+    l += ["", f"FITAS BLUETOOTH ADICIONADAS: {fitas}", "", "APARELHOS USB"]
     usb = {}
     for d in hid.enumerate():
         if d["vendor_id"]:

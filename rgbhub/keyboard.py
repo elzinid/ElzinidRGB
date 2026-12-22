@@ -14,12 +14,13 @@ import time
 
 import hid
 
-from .teclados import MODELOS, PIDS, VID
+from . import efeitos_teclado
+from .teclados import INVERTIDOS, MODELOS, PIDS, VID
 
 
 GET_LED, SET_LED, COR_AO_VIVO, GET_ID = 0x87, 0x07, 0x0E, 0x8F
 MODO_AO_VIVO = 21
-COR_FIXA, ARCO_IRIS = 8, 7                       # byte "option"
+COR_FIXA, ARCO_IRIS = 8, 7                       # byte "option", como no Akko; build_set troca nos outros
 MODOS = {                                        # efeito -> (modo, velocidade 0=rápido..4=lento, option)
     "fixo": (1, 4, COR_FIXA),
     "respirar": (2, 2, COR_FIXA),
@@ -54,10 +55,11 @@ def _candidatos():
 
 
 def _achar():
+    """(caminho, nome, id) do teclado ligado por cabo."""
     for p, pid, i in _candidatos():
         if pid in PIDS and i in MODELOS:
-            return p, "Teclado " + MODELOS[i]
-    return None, None
+            return p, "Teclado " + MODELOS[i], i
+    return None, None, None
 
 
 def _path():
@@ -69,15 +71,29 @@ def nome():
     return _achar()[1]
 
 
-def build_set(ligado, efeito, cor, brilho):
+def modo(nome, escolha):
+    """Escolha da aba Teclado -> efeito para apply(). O que não é daqui passa direto."""
+    if escolha["efeito"] not in efeitos_teclado.EFEITOS:
+        return escolha["efeito"]
+    m, vel, sentido, arco = efeitos_teclado.modo(nome, escolha)
+    return m, vel, sentido << 4 | (ARCO_IRIS if arco else COR_FIXA)
+
+
+def build_set(ligado, efeito, cor, brilho, invertido=True):
     """Pacote de 65 bytes: [report 0][cmd][modo vel brilho option r g b][checksum].
 
-    efeito: chave de MODOS ou (modo, velocidade, option)."""
+    efeito: chave de MODOS ou (modo, velocidade, option).
+    invertido: False nos modelos em que cor fixa é 7 e arco-íris é 8."""
     modo, vel, opt = efeito if isinstance(efeito, tuple) else MODOS.get(efeito, MODOS["fixo"])
     nivel = max(1, min(4, math.ceil(brilho * 4 / 100)))
     if not ligado:
         modo, vel, opt, nivel = 1, 4, COR_FIXA, 0
+    if not invertido:
+        opt = opt & 0xF0 | {COR_FIXA: ARCO_IRIS, ARCO_IRIS: COR_FIXA}[opt & 0x0F]
     cor = cor.lstrip("#")
+    if ligado:          # o teclado só tem 4 níveis: o resto do ajuste vai na própria cor
+        k = min(1.0, brilho / (nivel * 25))
+        cor = "".join("%02X" % round(int(cor[i:i + 2], 16) * k) for i in (0, 2, 4))
     b = bytearray(65)
     b[1:9] = bytes([SET_LED, modo, vel, nivel, opt]) + bytes.fromhex(cor)
     b[9] = 255 - (sum(b[1:9]) & 0xFF)
@@ -102,13 +118,13 @@ def _read(h):
 
 
 def apply(ligado, efeito, cor, brilho):
-    path = _path()
+    path, _, i = _achar()
     if path is None:
         raise RuntimeError("teclado não conectado pelo cabo USB")
     h = hid.device()
     h.open_path(path)
     try:
-        pacote = build_set(ligado, efeito, cor, brilho)
+        pacote = build_set(ligado, efeito, cor, brilho, i in INVERTIDOS)
         if _read(h) == pacote[2:9]:
             return  # já está assim: não regrava a memória do teclado
         if h.send_feature_report(pacote) < 0:

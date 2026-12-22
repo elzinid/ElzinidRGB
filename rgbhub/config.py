@@ -17,18 +17,26 @@ if getattr(sys, "frozen", False):      # a biblioteca da tela grava log.log na p
 DEFAULTS = {
     "leds": {
         "ligado": True,
+        "ventoinhas_ligadas": True,    # apaga só as ventoinhas e quem as acompanha
         "efeito": "fixo",          # fixo | respirar | piscar | arco-iris
         "cor": "#00AAFF",
+        "cor2": "#FF2020",         # segunda cor, só nos efeitos de duas cores
         "brilho": 100,             # 5 a 100 (%)
         "inicializacao": "relampago",  # nenhuma | relampago | partes
         "velocidade": 100,         # 20 a 300 (%), só nos efeitos animados pelo PC
         "leds_por_conector": 100,  # LEDs enviados a cada conector ARGB
         "leds_por_ventoinha": 24,  # LEDs em uma volta da ventoinha
         "dispositivos": {},        # nome -> segue as ventoinhas? (ausente = sim)
-        "conectores": {},          # "aparelho|zona" -> {"ordem": [0,1,2], "leds": n}
+        "conectores": {},          # "aparelho|zona" -> {"ordem": [0,1,2], "leds": n} e, em
+                                   # sequência, {"modelo": chave, "ventoinhas": n, "passar": bool, "paralelo": bool}.
+                                   # "luz": {"efeito", "cor", "cor2"} = luz própria do grupo
+        "passar_grupos": False,    # o efeito atravessa os grupos em vez de se repetir em cada um
         "zonas": {},               # nome -> [[zona, tamanho ajustável?]]
         "tipos": {},               # nome -> tipo do aparelho no OpenRGB
-        "separados": {},           # nome -> {efeito, cor, brilho} de quem não segue
+        "fitas": {},               # nome -> endereço das fitas Bluetooth adicionadas
+        "fita_adianto": 60,        # ms: adianta a fita para ela mudar junto com as ventoinhas
+        "separados": {},           # nome -> {efeito, cor, brilho, cor2, velocidade} de quem não segue
+        "brilhos": {},             # nome -> brilho próprio de quem segue (ausente = o das ventoinhas)
         "fechar_openrgb": True,    # fecha o OpenRGB depois de aplicar (consumo zero)
     },
     "tela": {

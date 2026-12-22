@@ -8,6 +8,8 @@ Programas incluidos, sem alteracoes:
   commit 36ebc0a87729d7142bde2d3147e6fad5414bd75f
 - Lista de teclados e comandos: monsgeek-akko-linux (GPL-3.0)
   https://github.com/echtzeit-solutions/monsgeek-akko-linux
+- Efeitos e diferencas entre modelos de teclado: open-akko (GPL-3.0)
+  https://github.com/kayzidev/open-akko
 - OpenRGB 1.1 (GPL-2.0, texto em codigo-fonte\LICENSE-GPL2) - pasta OpenRGB
   Codigo-fonte: https://github.com/CalcProgrammer1/OpenRGB/releases/tag/release_1.1
   Inclui Qt 6 (LGPL-3.0): https://download.qt.io/official_releases/qt/
@@ -17,4 +19,4 @@ Programas incluidos, sem alteracoes:
 - Microsoft Visual C++ Runtime (redistribuivel da Microsoft)
 - Python 3.13 (PSF), CustomTkinter (MIT), Pillow (MIT-CMU), NumPy (BSD),
   psutil (BSD), pyserial (BSD), openrgb-python (GPL-3.0), pystray (LGPL-3.0),
-  hidapi (BSD/GPL-3.0), PyInstaller (GPL-2.0 com excecao)
+  bleak (MIT), PyWinRT (MIT), hidapi (BSD/GPL-3.0), PyInstaller (GPL-2.0 com excecao)

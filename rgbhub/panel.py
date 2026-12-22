@@ -1,16 +1,19 @@
 """Janela do ElzinidRGB (modo escuro). Só existe enquanto está aberta."""
 import os
 import sys
-from tkinter import colorchooser, filedialog
+from tkinter import Menu, colorchooser, filedialog
 
 import customtkinter as ctk
 import numpy as np
 from PIL import Image, ImageDraw, ImageOps
 
-from . import atualizar, autostart
+from . import atualizar, autostart, efeitos_teclado, modelos
 from .config import ROOT
-from .effects import BARRA, EFEITOS_PC, INTROS, hsv
-from .leds import NOMES_EFEITOS, NOMES_SEPARADOS, SEPARADO_PADRAO
+from .base_efeitos import hsv
+from .effects import BARRA, CATEGORIAS, EFEITOS_PC, INTROS
+from .mais_efeitos import DUAS, MINIATURA
+from .painel_teclado import AbaTeclado
+from .leds import NOMES_EFEITOS, NOMES_FITA, NOMES_SEPARADOS, SEPARADO_PADRAO, TELA
 from .versao import VERSAO
 from .video import EXT_VIDEO
 
@@ -18,8 +21,7 @@ NOME_APP = "ElzinidRGB"
 FUNDO, CARTAO, CAMPO, BORDA = "#0E1014", "#171A21", "#222732", "#2C3340"
 TEXTO, FRACO, DESTAQUE, DESTAQUE2 = "#EEF1F6", "#98A2B3", "#2BC4A4", "#22A389"
 CORES = ["#FFFFFF", "#B3DBFF", "#FF2020", "#FF6A00", "#FFC400", "#21E05A", "#00D5FF", "#2060FF", "#9B30FF", "#FF2FA0"]
-ORDEM = ["fixo", "respirar", "piscar", "arco-iris", *EFEITOS_PC]
-ABAS = ["Ventoinhas", "Aparelhos", "Telinha", "Ajustes"]
+ABAS = ["Ventoinhas", "Teclado", "Aparelhos", "Telinha", "Ajustes"]
 TIPOS = {"KEYBOARD": "Teclado", "KEYPAD": "Teclado", "MOUSE": "Mouse", "MOUSEMAT": "Mousepad", "HEADSET": "Headset",
          "DRAM": "Memória RAM", "GPU": "Placa de vídeo", "COOLER": "Cooler", "LEDSTRIP": "Fita de LED",
          "CASE": "Gabinete", "LIGHT": "Luminária", "SPEAKER": "Caixa de som", "MICROPHONE": "Microfone",
@@ -38,11 +40,11 @@ def usa_cor(efeito):
     return EFEITOS_PC[efeito][2] if efeito in EFEITOS_PC else efeito != "arco-iris"
 
 
-def previa(efeito, cor, w=80, h=12):
+def previa(efeito, cor, cor2, w=80, h=12):
     """Faixa de cor feita com a própria função do efeito."""
     x, c = np.linspace(0, 1, w), _rgb(cor)
     if efeito in EFEITOS_PC:
-        func, mem = EFEITOS_PC[efeito][1], {"grupo": BARRA}
+        func, mem = EFEITOS_PC[efeito][1], {"grupo": BARRA, "cor2": _rgb(cor2)}
         if efeito in ("pc-estrelas", "pc-chuva"):
             x = np.linspace(0, 1, 22)
             for t in np.arange(0, 3, 0.1):
@@ -51,7 +53,7 @@ def previa(efeito, cor, w=80, h=12):
         elif efeito in ("pc-ciclo", "pc-batimento"):        # mudam no tempo, não no espaço
             q = np.array([func(t, np.array([0.5]), c, mem)[0] for t in np.linspace(0, 12 if "ciclo" in efeito else 1.2, w)])
         else:
-            q = func(2.2 if efeito == "pc-risco" else 1.1, x, c, mem)
+            q = func(2.2 if efeito == "pc-risco" else MINIATURA.get(efeito, 1.1), x, c, mem)
     elif efeito == "respirar":
         q = c * (0.1 + 0.9 * np.sin(x * np.pi) ** 2)[:, None]
     elif efeito == "piscar":
@@ -72,15 +74,16 @@ class Painel(ctk.CTkToplevel):
         super().__init__(app.root, fg_color=FUNDO)
         self.app, self.cfg = app, app.cfg
         self.title(NOME_APP)
-        self.geometry("500x690")
+        self._alvo = None                   # grupo de ventoinhas sendo editado; None = todas
         self.resizable(False, False)
         self.after(250, self._icone)        # o CTk troca o ícone logo depois de abrir
         self._nomes = None
+        self.teclados = []                  # abas de teclado montadas
         self._cabecalho()
         self.paginas = {a: ctk.CTkFrame(self, fg_color="transparent") for a in ABAS}
         self._pag_ventoinhas(self.paginas[ABAS[0]])
-        self._pag_telinha(self.paginas[ABAS[2]])
-        self._pag_ajustes(self.paginas[ABAS[3]])
+        self._pag_telinha(self.paginas["Telinha"])
+        self._pag_ajustes(self.paginas["Ajustes"])
         ctk.CTkLabel(self, textvariable=app.status_var, text_color=FRACO, anchor="w", font=self.f(12)).pack(
             side="bottom", fill="x", padx=22, pady=(0, 10))
         self.b_atualizar = self.botao(self, "", self._atualizar, principal=True, height=34)
@@ -119,6 +122,10 @@ class Painel(ctk.CTkToplevel):
         s = ctk.CTkSlider(l, from_=de, to=ate, progress_color=DESTAQUE, button_color=TEXTO, fg_color=CAMPO,
                           button_hover_color="#FFFFFF", height=16,
                           command=lambda v: num.configure(text=f"{int(v)}{sufixo}"))
+        def mostrar(v):
+            s.set(v)
+            num.configure(text=f"{v}{sufixo}")
+        s.mostrar = mostrar
         s.set(valor)
         s.pack(side="left", fill="x", expand=True, padx=8)
         s.bind("<ButtonRelease-1>", lambda e: ao_soltar(int(s.get())))
@@ -168,16 +175,28 @@ class Painel(ctk.CTkToplevel):
     # ---------- ventoinhas ----------
     def _pag_ventoinhas(self, p):
         L = self.cfg["leds"]
-        c = self.cartao(p, "Efeito")
-        g = ctk.CTkFrame(c, fg_color="transparent")
-        g.pack(padx=10, pady=(0, 10))
-        self.blocos = {}
-        for i, k in enumerate(ORDEM):
-            b = ctk.CTkButton(g, text=NOMES_EFEITOS[k].replace("★ ", ""), compound="bottom", width=104, height=50,
-                              corner_radius=10, border_width=2, border_color=CAMPO, fg_color=CAMPO, hover_color=BORDA,
-                              text_color=TEXTO, font=self.f(12), command=lambda k=k: self._efeito(k))
-            b.grid(row=i // 4, column=i % 4, padx=3, pady=3)
-            self.blocos[k] = b
+        self.faixa = ctk.CTkFrame(p, fg_color=CARTAO, corner_radius=14)
+        self.seg = ctk.CTkSegmentedButton(self.faixa, values=["Todas"], command=self._escolher_grupo, font=self.f(12),
+                                          height=28, fg_color=CAMPO, unselected_color=CAMPO,
+                                          unselected_hover_color=BORDA, selected_color=DESTAQUE,
+                                          selected_hover_color=DESTAQUE2, text_color=TEXTO, corner_radius=10)
+        self.seg.pack(side="left", padx=(16, 0), pady=8)
+        self.sw_passar = self.chave(self.faixa, "Passar entre grupos", L["passar_grupos"],
+                                    lambda v: self._led("passar_grupos", v))
+        self.sw_passar.pack(side="right", padx=(0, 16))
+        c = self.c_efeito = self.cartao(p, "Efeito")
+        self.sw_vent = self.chave(c, "Luz das ventoinhas", L["ventoinhas_ligadas"], lambda v: self.app.toggle_ventoinhas())
+        self.sw_vent.place(relx=1.0, x=-16, y=10, anchor="ne")
+        self.cats = ctk.CTkSegmentedButton(c, values=list(CATEGORIAS), command=self._categoria, font=self.f(12), height=28,
+                                           fg_color=CAMPO, unselected_color=CAMPO, unselected_hover_color=BORDA,
+                                           selected_color=DESTAQUE, selected_hover_color=DESTAQUE2,
+                                           text_color=TEXTO, corner_radius=10)
+        self.cats.pack(fill="x", padx=16, pady=(0, 8))
+        self.grade = ctk.CTkFrame(c, fg_color="transparent", width=440, height=224)
+        self.grade.pack(padx=10, pady=(0, 10))
+        self.grade.grid_propagate(False)            # as categorias têm tamanhos diferentes; a tela não pula
+        self.blocos, self._cor_previa, self.brilhos = {}, {}, {}
+        self._categoria(next(c for c, l in CATEGORIAS.items() if L["efeito"] in l))
         c = self.cartao(p, "Cor")
         g = ctk.CTkFrame(c, fg_color="transparent")
         g.pack(fill="x", padx=12)
@@ -191,30 +210,111 @@ class Painel(ctk.CTkToplevel):
         self.b_outra.pack(side="left", padx=(6, 0))
         self.dica_cor = ctk.CTkLabel(c, text="", font=self.f(12), text_color=FRACO, anchor="w")
         self.dica_cor.pack(fill="x", padx=16, pady=(2, 4))
+        self.qual = ctk.CTkSegmentedButton(c, values=["1ª cor", "2ª cor"], command=lambda v: self.sincronizar(),
+                                           font=self.f(12), height=24, fg_color=CAMPO, unselected_color=CAMPO,
+                                           unselected_hover_color=BORDA, selected_color=DESTAQUE,
+                                           selected_hover_color=DESTAQUE2, text_color=TEXTO, corner_radius=10)
+        self.qual.set("1ª cor")             # só aparece nos efeitos de duas cores, no lugar da dica
         c = self.cartao(p, "Ajuste fino")
-        self.deslizante(c, "Brilho", 5, 100, L["brilho"], lambda v: self._led("brilho", v))
+        self.deslizante(c, "Brilho", 5, 100, L["brilho"], self._brilho_geral)
         self.s_vel = self.deslizante(c, "Velocidade", 20, 300, L["velocidade"], lambda v: self._led("velocidade", v))
+
+    def _grupos(self):
+        return modelos.grupos(self.cfg["leds"]["conectores"])
+
+    def mostrar_grupos(self):
+        """A faixa só aparece com dois grupos ou mais."""
+        g = self._grupos()
+        if self._alvo not in g or len(g) < 2:
+            self._alvo = None
+        self.seg.configure(values=["Todas", *(f"Grupo {i + 1}" for i in range(len(g)))])
+        self.seg.set(f"Grupo {g.index(self._alvo) + 1}" if self._alvo else "Todas")
+        if len(g) > 1:
+            self.faixa.pack(fill="x", padx=16, pady=(0, 10), before=self.c_efeito)
+        else:
+            self.faixa.pack_forget()
+        self._tamanho()
+
+    def _tamanho(self):
+        self.geometry(f"500x{744 + (54 if len(self._grupos()) > 1 else 0) + (42 if self.app.atualizacao else 0)}")
+
+    def _escolher_grupo(self, v):
+        self._alvo = None if v == "Todas" else self._grupos()[int(v.split()[1]) - 1]
+        self._categoria(next(c for c, l in CATEGORIAS.items() if self._luz()["efeito"] in l))
+        self.sincronizar()
+
+    def _luz(self):
+        """De onde ler efeito e cores: do grupo escolhido, se ele tiver luz própria, ou do geral."""
+        L = self.cfg["leds"]
+        return (L["conectores"].get(self._alvo, {}).get("luz") if self._alvo else None) or L
+
+    def _editar(self):
+        """Onde gravar efeito e cores. Em "Todas", os grupos voltam a seguir a luz geral."""
+        L = self.cfg["leds"]
+        if self._alvo:
+            return L["conectores"][self._alvo].setdefault("luz", {k: L[k] for k in ("efeito", "cor", "cor2")})
+        for a in L["conectores"].values():
+            a.pop("luz", None)
+        return L
+
+    def _aplicar(self):
+        self.app.save()
+        self.app.apply_leds()
+        self.sincronizar()
+
+    def _categoria(self, nome):
+        self.cats.set(nome)
+        for b in self.blocos.values():
+            b.grid_remove()
+        for i, k in enumerate(CATEGORIAS[nome]):
+            if k not in self.blocos:
+                self.blocos[k] = ctk.CTkButton(
+                    self.grade, text=NOMES_EFEITOS[k].replace("★ ", ""), compound="bottom", width=104, height=50,
+                    corner_radius=10, border_width=2, border_color=CAMPO, fg_color=CAMPO, hover_color=BORDA,
+                    text_color=TEXTO, font=self.f(12), command=lambda k=k: self._efeito(k))
+            self.blocos[k].grid(row=i // 4, column=i % 4, padx=3, pady=3)
+        self._pintar_blocos()
+
+    def _pintar_blocos(self):
+        L = self.cfg["leds"]
+        ligado, L = L["ligado"] and L["ventoinhas_ligadas"], self._luz()
+        for k in CATEGORIAS[self.cats.get()]:
+            b, cor = self.blocos[k], (L["cor"], L["cor2"] if k in DUAS else "") if usa_cor(k) else "-"
+            if self._cor_previa.get(k) != cor:
+                b.configure(image=previa(k, L["cor"], L["cor2"]))
+                self._cor_previa[k] = cor
+            b.configure(border_color=DESTAQUE if ligado and k == L["efeito"] else CAMPO)
 
     def _led(self, chave, valor, **kw):
         self.cfg["leds"][chave] = valor
         self.app.save()
         self.app.apply_leds(**kw)
 
+    def _brilho_geral(self, v):
+        self._led("brilho", v)
+        for mostrar in self.brilhos.values():       # quem não tem brilho próprio vai junto
+            mostrar()
+
     def _efeito(self, k):
-        self.cfg["leds"]["ligado"] = True
-        self._led("efeito", k)
-        self.sincronizar()
+        self.cfg["leds"].update(ligado=True, ventoinhas_ligadas=True)
+        self._editar()["efeito"] = k
+        self._aplicar()
+
+    def _chave_cor(self):
+        """Qual das duas cores as bolinhas estão mudando."""
+        return "cor2" if self._luz()["efeito"] in DUAS and self.qual.get() == "2ª cor" else "cor"
 
     def _cor(self, cor):
-        L = self.cfg["leds"]
-        L["ligado"] = True
+        self.cfg["leds"].update(ligado=True, ventoinhas_ligadas=True)
+        chave, L = self._chave_cor(), self._editar()
         if not usa_cor(L["efeito"]):
             L["efeito"] = "fixo"
-        self._led("cor", cor)
-        self.sincronizar()
+            self._categoria("Clássicos")
+        L[chave] = cor
+        self._aplicar()
 
     def _outra_cor(self):
-        c = colorchooser.askcolor(color=self.cfg["leds"]["cor"], parent=self, title="Cor das ventoinhas")
+        c = colorchooser.askcolor(color=self._luz()[self._chave_cor()], parent=self, title="Cor das ventoinhas")
         if c and c[1]:
             self._cor(c[1].upper())
 
@@ -228,66 +328,191 @@ class Painel(ctk.CTkToplevel):
         if nomes == self._nomes:
             return
         self._nomes = list(nomes)
-        for w in self.paginas[ABAS[1]].winfo_children():
+        self.brilhos = {}
+        teclados = [n for n in nomes if tipos.get(n) in ("KEYBOARD", "KEYPAD") or efeitos_teclado.conhece(n)]
+        self._pag_teclado(self.paginas["Teclado"], teclados)
+        nomes = [n for n in nomes if n not in teclados]
+        p = self.paginas["Aparelhos"]
+        for w in p.winfo_children():
             w.destroy()
-        p = self.paginas[ABAS[1]]
+        rodape = ctk.CTkFrame(p, fg_color="transparent")
+        rodape.pack(side="bottom", fill="x", padx=20, pady=(4, 8))
+        ctk.CTkLabel(rodape, text="Fita do app MR Star?", font=self.f(12), text_color=FRACO).pack(side="left")
+        bf = self.botao(rodape, "Procurar fita Bluetooth", None, width=180)
+
+        def procurar():
+            bf.configure(state="disabled", text="Procurando...")
+            self.app.procurar_fita(lambda: bf.winfo_exists() and bf.configure(state="normal", text="Procurar fita Bluetooth"))
+        bf.configure(command=procurar)
+        bf.pack(side="right")
         if len(nomes) > 2:
             p = ctk.CTkScrollableFrame(p, fg_color="transparent", scrollbar_button_color=BORDA,
                                        scrollbar_button_hover_color=FRACO)
             p.pack(fill="both", expand=True)
         L = self.cfg["leds"]
-        rev = {v: k for k, v in NOMES_SEPARADOS.items()}
         for n in nomes:
             L["dispositivos"].setdefault(n, True)
-            sep = L["separados"].setdefault(n, dict(SEPARADO_PADRAO))
-            titulo = "Barra do monitor" if "Robobloq" in n else TIPOS.get(tipos.get(n), "Teclado" if "Teclado" in n else n)
-            c = self.cartao(p, titulo, n if n != titulo else None)
-            corpo = ctk.CTkFrame(c, fg_color="transparent")
-
-            def mudou(**kw):
-                self.app.save()
-                self.app.apply_leds()
-
-            def segue(v, n=n, corpo=corpo):
-                L["dispositivos"][n] = v
-                corpo.pack_forget() if v else corpo.pack(fill="x", pady=(4, 4))
-                mudou()
-
-            self.chave(c, "Acompanhar as ventoinhas", L["dispositivos"][n], segue).pack(anchor="w", padx=16, pady=(2, 12))
-            linha = ctk.CTkFrame(corpo, fg_color="transparent")
-            linha.pack(fill="x", padx=16, pady=(0, 6))
-
-            def efeito(v, sep=sep):
-                sep["efeito"] = rev[v]
-                mudou()
-            m = self.menu(linha, list(NOMES_SEPARADOS.values()), NOMES_SEPARADOS.get(sep["efeito"], "Não mexer"), efeito)
-            m.pack(side="left")
-            bc = ctk.CTkButton(linha, text="", width=44, height=28, corner_radius=10, fg_color=sep["cor"],
-                               hover_color=sep["cor"], border_width=2, border_color=BORDA)
-            bc.pack(side="right")
-            ctk.CTkLabel(linha, text="Cor", font=self.f(), text_color=FRACO).pack(side="right", padx=8)
-
-            def cor(sep=sep, bc=bc, m=m):
-                r = colorchooser.askcolor(color=sep["cor"], parent=self, title="Cor")
-                if r and r[1]:
-                    sep["cor"] = r[1].upper()
-                    bc.configure(fg_color=sep["cor"], hover_color=sep["cor"])
-                    if sep["efeito"] in ("nao-mexer", "desligado", "arco-iris"):
-                        sep["efeito"] = "fixo"
-                        m.set(NOMES_SEPARADOS["fixo"])
-                    mudou()
-            bc.configure(command=cor)
-
-            def brilho(v, sep=sep):
-                sep["brilho"] = v
-                mudou()
-            self.deslizante(corpo, "Brilho", 5, 100, sep["brilho"], brilho)
-            if not L["dispositivos"][n]:
-                corpo.pack(fill="x", pady=(4, 4))
+            self._aparelho(p, n, tipos.get(n))
         if not nomes:
-            self.cartao(p, "Nenhum aparelho encontrado", "Aqui aparecem teclado, mouse, memória e outras luzes reconhecidas. "
+            self.cartao(p, "Nenhum aparelho encontrado", "Aqui aparecem mouse, memória e outras luzes reconhecidas. "
                         "Se faltar algo, use o relatório na aba Ajustes.")
         self.app.save()
+
+    def _pag_teclado(self, p, nomes):
+        """Akko e parentes têm efeitos próprios; os outros teclados usam o cartão comum."""
+        for w in p.winfo_children():
+            w.destroy()
+        self.teclados = []
+        if len(nomes) > 1:
+            p = ctk.CTkScrollableFrame(p, fg_color="transparent", scrollbar_button_color=BORDA,
+                                       scrollbar_button_hover_color=FRACO)
+            p.pack(fill="both", expand=True)
+        for n in nomes:
+            self.cfg["leds"]["dispositivos"].setdefault(n, True)
+            if efeitos_teclado.conhece(n):
+                self.teclados.append(AbaTeclado(self, p, n))
+            else:
+                self._aparelho(p, n, "KEYBOARD")
+        if not nomes:
+            self.cartao(p, "Nenhum teclado encontrado", "O teclado precisa estar ligado pelo cabo USB. Se ele não aparecer, "
+                        "use o relatório na aba Ajustes.")
+
+    def _aparelho(self, p, n, tipo):
+        """Cartão de um aparelho: brilho sempre à mão; separado, também efeito, cor e velocidade."""
+        L, fita = self.cfg["leds"], n in self.cfg["leds"]["fitas"]
+        sep = L["separados"].setdefault(n, dict(SEPARADO_PADRAO))
+        titulo = "Barra do monitor" if "Robobloq" in n else TIPOS.get(tipo, "Teclado" if "Teclado" in n else n)
+        c = self.cartao(p, titulo, n if n != titulo else None)
+        basicos = NOMES_FITA if tipo == "LEDSTRIP" and not fita else NOMES_SEPARADOS
+
+        def segue():
+            return L["dispositivos"][n]
+
+        def brilho():
+            return L["brilhos"].get(n, L["brilho"]) if segue() else sep["brilho"]
+
+        def mudou():
+            self.app.save()
+            self.app.apply_leds()
+            arrumar()
+
+        def acompanhar(v):
+            if not v:                                   # separa sem susto: começa igual ao que estava aceso
+                sep["brilho"] = brilho()
+                if sep["efeito"] == "nao-mexer":
+                    sep.update({k: L[k] for k in ("efeito", "cor", "cor2", "velocidade")})
+            L["dispositivos"][n] = v
+            mudou()
+
+        def novo_brilho(v):
+            if segue():
+                L["brilhos"][n] = v
+            else:
+                sep["brilho"] = v
+                if sep["efeito"] in ("nao-mexer", "desligado"):
+                    sep["efeito"] = "fixo"
+            mudou()
+
+        def igualar():
+            L["brilhos"].pop(n, None)
+            mudou()
+
+        def efeito(k):
+            sep["efeito"] = k
+            mudou()
+
+        def cor(chave):
+            r = colorchooser.askcolor(color=sep.get(chave, "#FF2020"), parent=self, title="Cor")
+            if r and r[1]:
+                sep[chave] = r[1].upper()
+                if sep["efeito"] in ("nao-mexer", "desligado", TELA) or not usa_cor(sep["efeito"]):
+                    sep["efeito"] = "fixo"
+                mudou()
+
+        def velocidade(v):
+            sep["velocidade"] = v
+            mudou()
+
+        def adianto(v):
+            L["fita_adianto"] = v
+            self.app.save()
+            self.app.leds.adiantar_fita(v)
+
+        def inverter(v):
+            sep["inverter"] = v
+            mudou()
+            self.app.testar_tela()
+
+        alto = ctk.CTkFrame(c, fg_color="transparent")
+        alto.pack(fill="x", padx=16, pady=(2, 8))
+        self.chave(alto, "Acompanhar as ventoinhas", segue(), acompanhar).pack(side="left")
+        if fita:
+            self.botao(alto, "Remover", lambda: self.app.remover_fita(n), width=76, height=26).pack(side="right")
+        b_igual = self.botao(alto, "Igualar brilho", igualar, width=106, height=26)
+        s_brilho = self.deslizante(c, "Brilho", 5, 100, brilho(), novo_brilho)
+        self.brilhos[n] = lambda: s_brilho.mostrar(brilho())
+
+        corpo = ctk.CTkFrame(c, fg_color="transparent")         # só quando está separado
+        linha = ctk.CTkFrame(corpo, fg_color="transparent")
+        linha.pack(fill="x", padx=16, pady=(0, 6))
+        ctk.CTkLabel(linha, text="Efeito", width=86, anchor="w", font=self.f(), text_color=TEXTO).pack(side="left")
+        b_efeito = self.botao(linha, "", None, width=170, height=28)
+        b_efeito.configure(command=lambda: self._menu_efeitos(b_efeito, basicos, efeito))
+        b_efeito.pack(side="left", padx=8)
+        amostras = [ctk.CTkButton(linha, text="", width=36, height=28, corner_radius=10, border_width=2, border_color=BORDA,
+                                  command=lambda k=k: cor(k)) for k in ("cor", "cor2")]
+        s_vel = self.deslizante(corpo, "Velocidade", 20, 300, sep.get("velocidade", 100), velocidade)
+        lados = ctk.CTkFrame(corpo, fg_color="transparent")     # só para a barra acompanhando a tela
+        self.chave(lados, "Inverter lados", bool(sep.get("inverter")), inverter).pack(side="left")
+        self.botao(lados, "Testar lados", self.app.testar_tela, width=110, height=26).pack(side="right")
+
+        junto = ctk.CTkFrame(c, fg_color="transparent")         # só para a fita que acompanha
+        if fita:
+            self.deslizante(junto, "Adiantar", 0, 500, L["fita_adianto"], adianto, sufixo=" ms")
+            self.botao(junto, "Testar sincronia", self.app.testar_sincronia, width=130, height=26).pack(
+                anchor="e", padx=16, pady=(0, 10))
+
+        def arrumar():
+            for w in (corpo, junto, b_igual, lados, s_vel.master, *amostras):
+                w.pack_forget()
+            s_brilho.mostrar(brilho())
+            if segue():
+                if n in L["brilhos"]:
+                    b_igual.pack(side="right", padx=(0, 6))
+                if fita:
+                    junto.pack(fill="x", pady=(0, 8))
+                return
+            k = sep["efeito"]
+            b_efeito.configure(text={**NOMES_EFEITOS, **basicos}.get(k, "Não mexer").replace("★ ", "") + "  ▾")
+            for chave, b in list(zip(("cor", "cor2"), amostras))[::-1]:
+                if chave == "cor" or k in DUAS:
+                    v = sep.get(chave, "#FF2020")
+                    b.configure(fg_color=v, hover_color=v)
+                    b.pack(side="right", padx=(6, 0))
+            if k in EFEITOS_PC:
+                s_vel.master.pack(fill="x", padx=16, pady=(2, 8))
+            if k == TELA:
+                lados.pack(fill="x", padx=16, pady=(0, 8))
+            corpo.pack(fill="x", pady=(0, 8))
+        arrumar()
+
+    def _menu_efeitos(self, botao, basicos, escolher):
+        """Os do próprio aparelho em cima; os outros, por categoria."""
+        estilo = dict(tearoff=0, bg=CAMPO, fg=TEXTO, activebackground=BORDA, activeforeground=TEXTO, bd=0, relief="flat",
+                      font=("Segoe UI", 10))
+        m = Menu(self, **estilo)
+        for k, nome in basicos.items():
+            m.add_command(label=nome, command=lambda k=k: escolher(k))
+        if basicos:
+            m.add_separator()
+        for cat, chaves in CATEGORIAS.items():
+            s = Menu(m, **estilo)
+            for k in chaves:
+                if k in EFEITOS_PC:
+                    s.add_command(label=NOMES_EFEITOS[k].replace("★ ", ""), command=lambda k=k: escolher(k))
+            m.add_cascade(label=cat, menu=s)
+        m.tk_popup(botao.winfo_rootx(), botao.winfo_rooty() + botao.winfo_height())
+        m.grab_release()
 
     # ---------- telinha ----------
     def _pag_telinha(self, p):
@@ -418,20 +643,23 @@ class Painel(ctk.CTkToplevel):
         nova = self.app.atualizacao
         if nova:
             self.b_atualizar.configure(state="normal", text=f"Atualizar para a versão {nova['versao']}")
-            self.geometry("500x732")        # espaço para o botão
             self.b_atualizar.pack(side="bottom", fill="x", padx=16, pady=(0, 6), before=self.paginas[self.abas.get()])
+        self.mostrar_grupos()
         L = self.cfg["leds"]
         self.sw_luzes.select() if L["ligado"] else self.sw_luzes.deselect()
+        self.sw_vent.select() if L["ligado"] and L["ventoinhas_ligadas"] else self.sw_vent.deselect()
         self.sw_tela.select() if self.cfg["tela"]["ligada"] else self.sw_tela.deselect()
-        cor_mudou = getattr(self, "_cor_previa", None) != L["cor"]
-        for k, b in self.blocos.items():
-            if cor_mudou and (usa_cor(k) or not hasattr(self, "_cor_previa")):
-                b.configure(image=previa(k, L["cor"]))
-            b.configure(border_color=DESTAQUE if k == L["efeito"] and L["ligado"] else CAMPO)
-        self._cor_previa = L["cor"]
+        for t in self.teclados:
+            t.arrumar()
+        L = self._luz()
+        self._pintar_blocos()
+        atual = L[self._chave_cor()]
         for cor, b in self.bolinhas.items():
-            b.configure(border_color=DESTAQUE if cor == L["cor"] else CARTAO)
-        self.b_outra.configure(border_width=2 if L["cor"] not in CORES else 0, border_color=DESTAQUE)
+            b.configure(border_color=DESTAQUE if cor == atual else CARTAO)
+        self.b_outra.configure(border_width=2 if atual not in CORES else 0, border_color=DESTAQUE)
+        sai, entra = (self.dica_cor, self.qual) if L["efeito"] in DUAS else (self.qual, self.dica_cor)
+        sai.pack_forget()
+        entra.pack(fill="x", padx=16, pady=(4, 6) if entra is self.qual else (2, 4))
         self.dica_cor.configure(text="" if usa_cor(L["efeito"]) else
                                 "Este efeito tem cores próprias. Escolher uma cor muda para Cor fixa.")
         self.s_vel.configure(state="normal" if L["efeito"] in EFEITOS_PC else "disabled",

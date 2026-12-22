@@ -4,6 +4,10 @@ Lista do projeto GPL-3.0 https://github.com/echtzeit-solutions/monsgeek-akko-lin
 """
 VID = 0x3151
 PIDS = (0x5029, 0x502D, 0x502F, 0x5030)
+# Linha Akko/MonsGeek: tem dois efeitos a mais, e os códigos de cor fixa e arco-íris são trocados
+# em relação aos outros. Tabela de https://github.com/kayzidev/open-akko (GPL-3.0).
+LINHA_AKKO = (2453, 2581, 2585, 2600, 2601, 2619, 2743, 2782, 2811, 2819, 2832, 2836, 2845, 2874, 2885, 2903, 2924, 2949)
+INVERTIDOS = (*LINHA_AKKO, 2964)        # cor fixa = 8 e arco-íris = 7; nos demais, o contrário
 MODELOS = {
     2782: "Akko TAC75 HE",
     2255: "Ajazz AK680 MAX",

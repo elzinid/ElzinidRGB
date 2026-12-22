@@ -8,19 +8,14 @@ Cada efeito é uma função (t, x, cor, mem) -> array (n, 3) de 0 a 1:
 """
 import numpy as np
 
+from .base_efeitos import hsv
+from .mais_efeitos import CATEGORIAS, NOVOS
+
 _rng = np.random.default_rng()
 VENTOINHAS, BARRA, TECLADO = 0, 1, 2              # grupos de aparelhos
 GELO = np.array([0.70, 0.86, 1.0])
 BRANCO = np.array([0.82, 0.90, 1.0])
 VERMELHO = np.array([1.0, 0.04, 0.02])
-
-
-def hsv(h, s=1.0, v=1.0):
-    h = np.asarray(h, float)[..., None]
-    k = (np.array([5.0, 3.0, 1.0]) + h * 6) % 6
-    v = np.broadcast_to(np.asarray(v, float), h.shape[:-1])[..., None]
-    s = np.broadcast_to(np.asarray(s, float), h.shape[:-1])[..., None]
-    return v - v * s * np.clip(np.minimum(k, 4 - k), 0, 1)
 
 
 def onda(t, x, cor, mem):
@@ -137,6 +132,8 @@ EFEITOS_PC = {
     "pc-chuva": ("Chuva", chuva, True, (6, 2, False)),
     "pc-batimento": ("Batimento", batimento, True, None),
 }
+CATEGORIAS = {"Clássicos": ["fixo", *COPIAS, *EFEITOS_PC], **CATEGORIAS}
+EFEITOS_PC.update(NOVOS)
 
 
 def posicoes(n, anel, volta=24):
