@@ -2,7 +2,8 @@
 import customtkinter as ctk
 
 from .modelos import CORES_TESTE, MAX_VENTOINHAS, MODELOS
-from .panel import BORDA, CAMPO, CARTAO, DESTAQUE, FRACO, FUNDO, TEXTO, TIPOS
+from .panel import BORDA, CAMPO, CARTAO, DESTAQUE, FUNDO, TEXTO, TIPOS
+from .rolagem import Rolagem
 
 CORES = (("Vermelho", "#E5322D"), ("Verde", "#23A847"), ("Azul", "#2F6BFF"))
 
@@ -12,10 +13,10 @@ class Acertar(ctk.CTkToplevel):
         super().__init__(painel, fg_color=FUNDO)
         self.p, self.app, self.L = painel, painel.app, painel.cfg["leds"]
         self.title("Acertar ventoinhas e fitas")
-        self.geometry("480x620")
+        self.geometry(f"{round(480 * painel.escala)}x{round(620 * painel.escala)}")
         self.resizable(False, False)
         self.transient(painel)
-        self.after(250, painel._icone.__func__, self)
+        self.after(250, painel._icone_em, self)
         self.protocol("WM_DELETE_WINDOW", self.fechar)
         self.alvo, self.vistas = None, []
         self.topo = ctk.CTkFrame(self, fg_color=CARTAO, corner_radius=14)
@@ -29,8 +30,7 @@ class Acertar(ctk.CTkToplevel):
         self.botoes.append(painel.botao(self.linha, "Nada", lambda: self.viu(None), width=70, height=34))
         for b in self.botoes:
             b.pack(side="left", padx=(0, 8))
-        lista = ctk.CTkScrollableFrame(self, fg_color="transparent", scrollbar_button_color=BORDA,
-                                       scrollbar_button_hover_color=FRACO)
+        lista = Rolagem(self)
         lista.pack(fill="both", expand=True, pady=(0, 10))
         n = 0
         for dev, zonas in self.L["zonas"].items():

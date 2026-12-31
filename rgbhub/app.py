@@ -18,6 +18,7 @@ import pystray
 from PIL import Image, ImageDraw
 
 from . import atualizar, config
+from .dualsense import Luz
 from .leds import LedController
 from .screen import ScreenController
 
@@ -35,14 +36,23 @@ def _setup_logging():
     root.addHandler(h)
 
 
-def _icon_image():
-    img = Image.new("RGBA", (64, 64), (0, 0, 0, 0))
+def _icon_image(lado=64):
+    """O emblema: um E cortado em três lâminas dentro de um hexágono preto."""
+    S = lado * 4
+    img = Image.new("RGBA", (S, S), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
-    cores = [(255, 60, 60), (255, 200, 0), (60, 220, 90), (0, 170, 255), (170, 80, 255)]
-    for i, c in enumerate(cores):
-        d.pieslice((4, 4, 60, 60), i * 72 - 90, (i + 1) * 72 - 90, fill=c)
-    d.ellipse((20, 20, 44, 44), fill=(20, 20, 30))
-    return img
+
+    def hexagono(r, cor):
+        d.polygon([(S / 2 + S * r * x, S / 2 + S * r * y) for x, y in
+                   ((0, -1), (0.866, -0.5), (0.866, 0.5), (0, 1), (-0.866, 0.5), (-0.866, -0.5))], fill=cor)
+    vermelho, branco, preto = (225, 10, 10), (255, 255, 255), (0, 0, 0)
+    hexagono(0.5, branco)
+    hexagono(0.455, preto)
+    hexagono(0.415, vermelho)
+    hexagono(0.355, preto)
+    for y, fim, cor in ((0.335, 0.70, branco), (0.455, 0.60, vermelho), (0.575, 0.70, branco)):
+        d.polygon([(S * x, S * v) for x, v in ((0.30, y), (fim, y), (fim - 0.07, y + 0.09), (0.30, y + 0.09))], fill=cor)
+    return img.resize((lado, lado), Image.LANCZOS)
 
 
 class App:
@@ -59,6 +69,7 @@ class App:
         self.status_var = tk.StringVar(value="Pronto")
         self.leds = LedController(on_status=self._post_status)
         self.screen = ScreenController(on_status=self._post_status)
+        self.dualsense = Luz(self.cfg["dualsense"], lambda mem: self.leds.cor_ventoinhas(self.cfg["leds"], mem))
         self.tray = pystray.Icon("elzinidrgb", self.icone, "ElzinidRGB", menu=pystray.Menu(
             pystray.MenuItem("Abrir painel", lambda: self.ui_q.put(self.open_panel), default=True),
             pystray.MenuItem(lambda i: "Desligar LEDs" if self.cfg["leds"]["ligado"] else "Ligar LEDs",
@@ -128,6 +139,7 @@ class App:
         self.apply_screen()
 
     def quit(self):
+        self.dualsense.parar()
         self.leds.parar()
         self.tray.stop()
         self.screen.stop()
@@ -330,6 +342,7 @@ class App:
     # ---------- execução ----------
     def run(self):
         self.tray.run_detached()
+        self.dualsense.iniciar()
         self.apply_screen()
         self.apply_leds(intro=self.cfg["leds"]["inicializacao"])
         if "--bandeja" not in sys.argv:

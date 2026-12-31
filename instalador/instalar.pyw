@@ -23,7 +23,7 @@ AQUI = getattr(sys, "_MEIPASS", os.path.dirname(os.path.abspath(__file__)))
 PACOTE = os.path.join(AQUI, "pacote.zip")
 PADRAO = os.path.join(os.environ["LOCALAPPDATA"], "Programs", NOME)
 TROCAR = ("app", "OpenRGB", "ffmpeg", "codigo-fonte")       # refeitas ao atualizar
-FUNDO, CARTAO, TEXTO, FRACO, DESTAQUE = "#0E1014", "#171A21", "#EEF1F6", "#98A2B3", "#2BC4A4"
+FUNDO, CARTAO, TEXTO, FRACO, DESTAQUE = "#080808", "#141414", "#FFFFFF", "#A8A8A8", "#E10A0A"
 
 
 def fechar_app_aberto():
@@ -136,8 +136,8 @@ class Janela(tk.Tk):
         self.msg = tk.Label(f, text="Ocupa cerca de 400 MB.", bg=FUNDO, fg=FRACO, font=("Segoe UI", 10),
                             wraplength=430, justify="left")
         self.msg.pack(anchor="w", pady=6)
-        self.bt = tk.Button(f, text="Instalar", command=self.instalar, bg=DESTAQUE, fg="#06231D", relief="flat",
-                            activebackground="#22A389", font=("Segoe UI", 12, "bold"), pady=6)
+        self.bt = tk.Button(f, text="Instalar", command=self.instalar, bg=DESTAQUE, fg="#FFFFFF", relief="flat",
+                            activebackground="#B00808", activeforeground="#FFFFFF", font=("Segoe UI", 12, "bold"), pady=6)
         self.bt.pack(fill="x")
         self.after(100, self.olhar)
 

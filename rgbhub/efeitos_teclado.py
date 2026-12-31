@@ -8,6 +8,7 @@ import numpy as np
 from .base_efeitos import hsv
 from .teclados import LINHA_AKKO, MODELOS
 
+MODO_DESENHO = 13        # uma cor por tecla, pintada em Teclas > Cores
 ONDA_4 = ("Direita", "Esquerda", "Baixo", "Cima")
 # chave: (nome, modo do chip, sentidos)
 EFEITOS = {
@@ -31,14 +32,16 @@ EFEITOS = {
     "tec-ondulacao": ("Ondulação", 5, ()),
     "tec-sombra": ("Rastro", 8, ()),
     "tec-radiante": ("Radiante", 14, ()),
+    "tec-desenho": ("Minhas cores", MODO_DESENHO, ("1", "2", "3", "4", "5")),
 }
 CATEGORIAS = {
-    "Calmos": ["fixo", "respirar", "tec-ciclo", "tec-pontos", "tec-grade", "tec-neve", "tec-nevelenta"],
+    "Calmos": ["fixo", "respirar", "tec-ciclo", "tec-pontos", "tec-grade", "tec-neve", "tec-nevelenta", "tec-desenho"],
     "Movimento": ["tec-onda", "tec-serpente", "tec-meteoro", "tec-camadas", "tec-senoide", "tec-mola", "tec-neon",
                   "tec-giro", "tec-letreiro", "tec-semfim"],
     "Ao digitar": ["tec-ondulacao", "tec-sombra", "tec-radiante"],
 }
 SO_AKKO = ("tec-letreiro", "tec-semfim")
+COM_DESENHO = "Teclado Akko TAC75 HE"
 _NOMES_AKKO = {MODELOS[i] for i in LINHA_AKKO}
 _ONDA_COMPLETA = {MODELOS[i] for i in (2832, 2836)}
 
@@ -53,7 +56,7 @@ def conhece(nome):
 
 
 def disponiveis(nome, categoria):
-    return [k for k in CATEGORIAS[categoria] if _akko(nome) or k not in SO_AKKO]
+    return [k for k in CATEGORIAS[categoria] if (_akko(nome) or k not in SO_AKKO) and (nome == COM_DESENHO or k != "tec-desenho")]
 
 
 def sentidos(nome, k):
@@ -68,7 +71,7 @@ def sentidos(nome, k):
 
 
 def usa_cor(nome, k):
-    return k != "tec-ciclo" and not (k == "tec-neon" and _akko(nome))
+    return k not in ("tec-ciclo", "tec-desenho") and not (k == "tec-neon" and _akko(nome))
 
 
 def modo(nome, e):
@@ -128,6 +131,7 @@ _DESENHOS = {
     "tec-ondulacao": (np.exp(-((_raio - 4) / 1.0) ** 2) + np.exp(-_raio ** 2 * 2), _raio / 8.0),
     "tec-sombra": (np.exp(-_raio ** 2 * 1.5) + np.where((_U == 3) & (_V == 1), 0.6, 0)
                    + np.where((_U == 11) & (_V == 3), 0.35, 0), _u),
+    "tec-desenho": (_CHEIO, _acaso * 5),
     "tec-radiante": (np.where(_V == 2, np.clip(1.1 - np.abs(_U - 7) / 8.0, 0, 1), 0.04), _u),
 }
 

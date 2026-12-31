@@ -21,6 +21,13 @@ SE AS CORES SAIREM TROCADAS OU O EFEITO FICAR TORTO
 - Na aba Ajustes, clique em "Acertar ventoinhas e fitas". Acerte cada conector:
   o app acende uma cor e voce responde qual apareceu.
 
+TEMPERATURA DO PROCESSADOR (so AMD Ryzen, opcional)
+- Precisa do driver PawnIO: baixe em https://pawnio.eu e instale.
+- Depois abra a pasta codigo-fonte\sensor e de dois cliques em
+  "Ligar temperatura.cmd". O Windows pede permissao uma vez; clique em Sim.
+- O leitor so roda com a aba Inicio aberta. Para tirar, use
+  "Desligar temperatura.cmd" na mesma pasta.
+
 ATUALIZACOES
 - Uma vez por dia o app ve na internet se ha versao nova. Se houver, aparece o
   botao "Atualizar". Nada e instalado sem voce clicar.

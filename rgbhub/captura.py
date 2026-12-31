@@ -4,6 +4,8 @@ Usa a Desktop Duplication do Windows (a mesma do OBS), sem biblioteca extra. A p
 reduz o quadro (mipmaps) e só a miniatura, de uns 80 x 45 pontos, vem para a memória.
 """
 import ctypes as C
+import threading
+import time
 import uuid
 from ctypes import wintypes as W
 
@@ -194,3 +196,42 @@ class Captura:
     def fechar(self):
         while self._objs:
             self._soltar(self._objs.pop())
+
+
+class Compartilhada:
+    """O Windows só deixa o programa capturar a tela uma vez: a barra do monitor e o controle dividem esta."""
+    _trava, _cap, _usos, _quando, _q = threading.Lock(), None, 0, 0.0, None
+
+    def __init__(self):
+        with Compartilhada._trava:
+            Compartilhada._usos += 1
+        self._aberta = True
+
+    def ler(self, espera=100):
+        K = Compartilhada
+        with K._trava:
+            if K._cap is not None and time.monotonic() - K._quando < 0.02:
+                return K._q                             # o outro acabou de ler
+            try:
+                if K._cap is None:
+                    K._cap = Captura()
+                K._q = K._cap.ler(espera)
+            except Exception:
+                K._largar()
+                raise
+            K._quando = time.monotonic()
+            return K._q
+
+    @classmethod
+    def _largar(cls):
+        cap, cls._cap, cls._q = cls._cap, None, None
+        if cap is not None:
+            cap.fechar()
+
+    def fechar(self):
+        if self._aberta:
+            self._aberta = False
+            with Compartilhada._trava:
+                Compartilhada._usos -= 1
+                if not Compartilhada._usos:
+                    Compartilhada._largar()

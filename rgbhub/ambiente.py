@@ -130,7 +130,7 @@ class Ambiente:
                 parar.wait(1.0)
 
     def _uma_vez(self, parar):
-        from .captura import Captura
+        from .captura import Compartilhada
         client = self._conectar(parar)
         if client is None:
             return
@@ -139,7 +139,7 @@ class Ambiente:
             devs = [d for d in client.devices if d.name in self._alvos and self._preparar(d)]
             if not devs:
                 raise RuntimeError("a barra do monitor não respondeu")
-            cap = Captura()
+            cap = Compartilhada()
             self._status("Luz acompanhando a tela")
             estado, enviado = {}, {}
             corte, desde, antes = 0, 0.0, time.monotonic()

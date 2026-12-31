@@ -5,11 +5,12 @@ aceitos se o próprio teclado informar um id conhecido.
 
 Usa três comandos do firmware RongYuan RY5088: ler (0x87) e gravar (0x07) os
 parâmetros de LED, e cor ao vivo (0x0E). O 0x07 grava na memória permanente: só
-é enviado quando algo muda, nunca em animação. O 0x0E não grava. (O comando de
-cor por tecla, 0x0C, desgasta a memória e por isso não é usado.) Formato em
+é enviado quando algo muda, nunca em animação. O 0x0E não grava. (O de cor
+por tecla, 0x0C, também grava: fica em teclas.py e só vai quando a pessoa pede.) Formato em
 https://github.com/echtzeit-solutions/monsgeek-akko-linux
 """
 import math
+import threading
 import time
 
 import hid
@@ -29,6 +30,7 @@ MODOS = {                                        # efeito -> (modo, velocidade 0
 }
 
 
+trava = threading.RLock()        # uma conversa por vez: a resposta do teclado não diz de quem era a pergunta
 _ids = {}       # caminho USB -> id do firmware (perguntado uma vez só)
 
 
@@ -72,10 +74,12 @@ def nome():
 
 
 def modo(nome, escolha):
-    """Escolha da aba Teclado -> efeito para apply(). O que não é daqui passa direto."""
+    """Escolha de Periféricos > Teclado -> efeito para apply(). O que não é daqui passa direto."""
     if escolha["efeito"] not in efeitos_teclado.EFEITOS:
         return escolha["efeito"]
     m, vel, sentido, arco = efeitos_teclado.modo(nome, escolha)
+    if m == efeitos_teclado.MODO_DESENHO:       # aqui o número é o do desenho, sem cor
+        return m, vel, sentido << 4
     return m, vel, sentido << 4 | (ARCO_IRIS if arco else COR_FIXA)
 
 
@@ -89,7 +93,7 @@ def build_set(ligado, efeito, cor, brilho, invertido=True):
     if not ligado:
         modo, vel, opt, nivel = 1, 4, COR_FIXA, 0
     if not invertido:
-        opt = opt & 0xF0 | {COR_FIXA: ARCO_IRIS, ARCO_IRIS: COR_FIXA}[opt & 0x0F]
+        opt = opt & 0xF0 | {COR_FIXA: ARCO_IRIS, ARCO_IRIS: COR_FIXA}.get(opt & 0x0F, 0)
     cor = cor.lstrip("#")
     if ligado:          # o teclado só tem 4 níveis: o resto do ajuste vai na própria cor
         k = min(1.0, brilho / (nivel * 25))
@@ -104,12 +108,13 @@ def _perguntar(h, comando):
     b = bytearray(65)
     b[1] = comando
     b[8] = 255 - comando
-    h.send_feature_report(bytes(b))
-    for _ in range(4):
-        time.sleep(0.06)
-        r = bytes(h.get_feature_report(0, 65))
-        if len(r) >= 9 and r[1] == comando:
-            return r[2:9]
+    with trava:
+        h.send_feature_report(bytes(b))
+        for _ in range(4):
+            time.sleep(0.06)
+            r = bytes(h.get_feature_report(0, 65))
+            if len(r) >= 9 and r[1] == comando:
+                return r[2:9]
     raise RuntimeError("o teclado não respondeu")
 
 
@@ -127,9 +132,10 @@ def apply(ligado, efeito, cor, brilho):
         pacote = build_set(ligado, efeito, cor, brilho, i in INVERTIDOS)
         if _read(h) == pacote[2:9]:
             return  # já está assim: não regrava a memória do teclado
-        if h.send_feature_report(pacote) < 0:
-            raise RuntimeError("o teclado recusou o comando")
-        time.sleep(0.12)
+        with trava:
+            if h.send_feature_report(pacote) < 0:
+                raise RuntimeError("o teclado recusou o comando")
+            time.sleep(0.12)
         if _read(h) != pacote[2:9]:
             raise RuntimeError("o teclado não confirmou a mudança")
     finally:
@@ -152,8 +158,9 @@ class AoVivo:
         b = bytearray(65)
         b[1], b[2:5] = COR_AO_VIVO, rgb
         b[8] = 255 - (sum(b[1:8]) & 0xFF)
-        if self._h.send_feature_report(bytes(b)) < 0:
-            raise RuntimeError("teclado desconectado")
+        with trava:
+            if self._h.send_feature_report(bytes(b)) < 0:
+                raise RuntimeError("teclado desconectado")
         self._ultima = rgb
 
     def fechar(self):

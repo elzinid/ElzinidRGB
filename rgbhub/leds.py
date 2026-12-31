@@ -58,9 +58,11 @@ NOMES_FITA = {**NOMES_SEPARADOS, TELA: "Acompanhar a tela"}     # só para a fit
 
 
 def _por_segunda_cor(cfg, alvos, mem_teclado):
-    cor2 = _cor_led(cfg.get("cor2", "#FF2020"))
+    """E o resto que só alguns efeitos usam: cor de fundo e largura da barra."""
+    cor2, fundo = _cor_led(cfg.get("cor2", "#FF2020")), cfg.get("fundo", "#000000")
     for mem in [mem_teclado, *(m for _, zonas in alvos for _, m in zonas)]:
-        mem["cor2"] = cor2
+        mem["cor2"], mem["largura"] = cor2, int(cfg.get("largura", 30)) / 100.0
+        mem["fundo"] = _cor_led((mem.get("luz") or {}).get("fundo", fundo))
         if mem.get("luz"):
             mem["cor2"] = _cor_led(mem["luz"].get("cor2", "#FF2020"))
 
@@ -664,6 +666,20 @@ class LedController:
                     fechar()
                 except Exception:
                     pass
+
+    def cor_ventoinhas(self, cfg, mem):
+        """Uma cor do efeito das ventoinhas, no mesmo relógio delas, para o controle acompanhar. None = desligadas."""
+        from .dualsense_efeitos import ponto
+        if not (cfg.get("ligado", True) and cfg.get("ventoinhas_ligadas", True)):
+            return None
+        func = (EFEITOS_PC.get(cfg["efeito"]) or COPIAS.get(cfg["efeito"]) or FIXA)[1]
+        if mem.get("func") is not func:             # trocou o efeito: a memória do antigo não serve
+            mem.clear()
+            mem.update(func=func, grupo=0)
+        mem["cor2"], mem["fundo"] = _cor_led(cfg.get("cor2", "#FF2020")), _cor_led(cfg.get("fundo", "#000000"))
+        mem["largura"] = int(cfg.get("largura", 30)) / 100.0
+        t = (time.monotonic() - (self._relogio or 0.0)) * int(cfg.get("velocidade", 100)) / 100.0
+        return ponto(func, t, _cor_led(cfg["cor"]), mem) * int(cfg.get("brilho", 100)) / 100.0
 
     def painel_aberto(self, fitas, sim):
         self._bt.segurar(fitas.values(), sim)

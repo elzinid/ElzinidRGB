@@ -21,6 +21,8 @@ DEFAULTS = {
         "efeito": "fixo",          # fixo | respirar | piscar | arco-iris
         "cor": "#00AAFF",
         "cor2": "#FF2020",         # segunda cor, só nos efeitos de duas cores
+        "fundo": "#000000",        # cor atrás da barra, só no efeito Barra passando (preto = apagado)
+        "largura": 30,             # 10 a 80 (%): tamanho da barra, no mesmo efeito
         "brilho": 100,             # 5 a 100 (%)
         "inicializacao": "relampago",  # nenhuma | relampago | partes
         "velocidade": 100,         # 20 a 300 (%), só nos efeitos animados pelo PC
@@ -29,7 +31,7 @@ DEFAULTS = {
         "dispositivos": {},        # nome -> segue as ventoinhas? (ausente = sim)
         "conectores": {},          # "aparelho|zona" -> {"ordem": [0,1,2], "leds": n} e, em
                                    # sequência, {"modelo": chave, "ventoinhas": n, "passar": bool, "paralelo": bool}.
-                                   # "luz": {"efeito", "cor", "cor2"} = luz própria do grupo
+                                   # "luz": {"efeito", "cor", "cor2", "fundo"} = luz própria do grupo
         "passar_grupos": False,    # o efeito atravessa os grupos em vez de se repetir em cada um
         "zonas": {},               # nome -> [[zona, tamanho ajustável?]]
         "tipos": {},               # nome -> tipo do aparelho no OpenRGB
@@ -39,6 +41,24 @@ DEFAULTS = {
         "brilhos": {},             # nome -> brilho próprio de quem segue (ausente = o das ventoinhas)
         "fechar_openrgb": True,    # fecha o OpenRGB depois de aplicar (consumo zero)
     },
+    "controle": {                  # 8BitDo Ultimate 2: fica gravado nele, só é enviado quando a pessoa muda
+        "ligado": True,
+        "efeito": "arco-iris",
+        "cor": "#0060FF",
+        "cor2": "#FF2020",
+        "brilho": 100,
+        "velocidade": 7,           # 1 a 15, só no Anel de fogo
+    },
+    "dualsense": {                 # controle do PS5: ele esquece ao desligar, o app manda de novo ao conectar
+        "ligado": True,
+        "efeito": "fixo",          # as chaves de dualsense_efeitos.CATEGORIAS
+        "cor": "#0060FF",
+        "cor2": "#FF2020",
+        "brilho": 100,
+        "velocidade": 100,         # 20 a 300 (%)
+        "jogador": "Apagadas",     # Apagadas | 1 a 4 | Todas
+    },
+    "minhas_cores": [],            # cores criadas no painel, a mais nova primeiro
     "tela": {
         "ligada": True,
         "arquivo": "",             # imagem ou GIF

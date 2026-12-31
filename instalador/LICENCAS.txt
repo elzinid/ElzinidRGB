@@ -16,6 +16,8 @@ Programas incluidos, sem alteracoes:
 - FFmpeg 9.1 full build de gyan.dev (GPL-3.0) - pasta ffmpeg
   Codigo-fonte: https://github.com/FFmpeg/FFmpeg/commit/74e4393595
   Detalhes da compilacao: ffmpeg\README.txt e https://www.gyan.dev/ffmpeg/builds/
+- Modulo AMDFamily17 0.2.12 do PawnIO.Modules (LGPL-2.1) - em codigo-fonte\sensor
+  Codigo-fonte: https://github.com/namazso/PawnIO.Modules/tree/0.2.12
 - Microsoft Visual C++ Runtime (redistribuivel da Microsoft)
 - Python 3.13 (PSF), CustomTkinter (MIT), Pillow (MIT-CMU), NumPy (BSD),
   psutil (BSD), pyserial (BSD), openrgb-python (GPL-3.0), pystray (LGPL-3.0),

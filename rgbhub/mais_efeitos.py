@@ -531,6 +531,24 @@ def modo_gamer(t, x, cor, mem):
     return np.clip(cauda[0] * _c(1, 0, 0) + cauda[1] * _c(0, 0.75, 0) + cauda[2] * _c(0, 0.02, 1), 0, 1)
 
 
+def barra(t, x, cor, mem):
+    """Uma barra de luz passa de ventoinha em ventoinha; a cada passagem, troca de cor.
+    Cada LED acende conforme o quanto a barra o cobre: anda liso mesmo com poucos LEDs."""
+    larg = min(max(mem.get("largura", 0.3), 0.1), 0.8)
+    pos = np.unique(x)
+    passo = min(max((pos[-1] - pos[0]) / max(pos.size - 1, 1), 0.03), 0.2)      # tamanho de um LED
+    f = t * 0.5 - x                                 # quanto a ponta já passou de cada LED
+    volta = np.floor(f)
+    f = f - volta
+
+    def coberto(inicio):
+        return np.clip(np.minimum(f + passo / 2, inicio + larg) - np.maximum(f - passo / 2, inicio), 0, None)[:, None] / passo
+    agora, chegando = coberto(0.0), coberto(1.0)
+    par, segunda = (volta % 2 == 0)[:, None], _segunda(cor, mem)
+    return (np.where(par, cor, segunda) * agora + np.where(par, segunda, cor) * chegando
+            + mem.get("fundo", np.zeros(3)) * (1 - agora - chegando))
+
+
 def _para_um(func):
     """Fita e teclado têm um ponto só: mostram a média do anel, senão ficariam piscando."""
     @functools.wraps(func)
@@ -552,6 +570,7 @@ def _um_de_duas(func):
     return f
 
 
+BARRA_PASSANDO = "pc-barra"                       # o único com largura e cor de fundo
 # categoria -> [(chave, nome, função, usa a cor escolhida?)]
 _LISTA = {
     "2 cores": [("pc-encontro", "Encontro", encontro, True), ("pc-perseguicao", "Perseguição", perseguicao, True),
@@ -559,7 +578,7 @@ _LISTA = {
                 ("pc-metades", "Metades", metades, True), ("pc-pendulo", "Pêndulo", pendulo, True),
                 ("pc-listras", "Listras", listras, True), ("pc-alternar", "Alternar", alternar, True),
                 ("pc-faiscas2", "Faíscas", faiscas_duas, True), ("pc-cometas", "Dois cometas", cometas, True),
-                ("pc-duascores", "Degradê", duas_cores, True)],
+                ("pc-duascores", "Degradê", duas_cores, True), (BARRA_PASSANDO, "Barra passando", barra, True)],
     "Giro": [("pc-helice", "Hélice", helice, True),
              ("pc-turbina", "Turbina", turbina, True), ("pc-cometacor", "Cometa color", cometa_colorido, False),
              ("pc-colisao", "Colisão", colisao, True), ("pc-radar", "Radar", radar, True),
@@ -592,7 +611,7 @@ CATEGORIAS = {c: [e[0] for e in l] for c, l in _LISTA.items()}
 DUAS = frozenset(CATEGORIAS["2 cores"])         # usam também a segunda cor (mem["cor2"])
 NOVOS = {k: (nome, (_um_de_duas if k in DUAS else _para_um)(f), usa, None) for l in _LISTA.values() for k, nome, f, usa in l}
 # instante que melhor mostra o efeito na miniatura do painel
-MINIATURA = {"pc-colisao": 0.75, "pc-vulcao": 3.1, "pc-reator": 0.45, "pc-carregando": 1.3, "pc-turbina": 3.6,
+MINIATURA = {BARRA_PASSANDO: 2.3, "pc-colisao": 0.75, "pc-vulcao": 3.1, "pc-reator": 0.45, "pc-carregando": 1.3, "pc-turbina": 3.6,
              "pc-policia": 0.28, "pc-radar": 2.0, "pc-ponteiro": 1.6, "pc-helice": 0.2, "pc-encontro": 0.75, "pc-choque": 1.25, "pc-pendulo": 1.0,
              "pc-nascer": 2.9, "pc-asteroides": 0.35, "pc-azulejos": 0.7, "pc-drones": 3.2, "pc-aneisfogo": 0.9}
 # cor parecida, para aparelhos que só aceitam cor fixa
