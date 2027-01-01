@@ -49,6 +49,7 @@ DEFAULTS = {
         "brilho": 100,
         "velocidade": 7,           # 1 a 15, só no Anel de fogo
     },
+    "webcam": {},                  # só o que a pessoa mudou: nome -> valor ou "auto" (webcam.CONTROLES e extras)
     "dualsense": {                 # controle do PS5: ele esquece ao desligar, o app manda de novo ao conectar
         "ligado": True,
         "efeito": "fixo",          # as chaves de dualsense_efeitos.CATEGORIAS

@@ -1,11 +1,12 @@
 """Início: temperaturas e uso do PC."""
 import logging
+import os
 import threading
 
 import customtkinter as ctk
 from PIL import Image, ImageDraw
 
-from . import pc
+from . import meu_pc, pc
 
 log = logging.getLogger("rgbhub.pc")
 VIGIA = 2000        # ms entre uma leitura e outra, só com a aba na tela
@@ -41,30 +42,39 @@ class AbaInicio:
         from .panel import CAMPO, CARTAO, FRACO, TEXTO
         self.p, self.pai = p, pai
         self._ocupado, self._monitor, self._maior, self._desenho, self._dados = False, None, {}, {}, None
-        self.grade = ctk.CTkFrame(pai, fg_color="transparent")
-        self.grade.pack(fill="x", padx=4)
+        self.fora = ctk.CTkFrame(pai, fg_color="transparent")
+        self.fora.pack(fill="x", padx=4)
+        self.figura = None
+        if os.path.exists(meu_pc.arquivo()):
+            self.c_pc = ctk.CTkFrame(self.fora, fg_color=CARTAO, corner_radius=14)
+            self.figura = meu_pc.MeuPC(p, self.c_pc, CARTAO)
+        self.lado = ctk.CTkFrame(self.fora, fg_color="transparent")
+        self.grade = ctk.CTkFrame(self.lado, fg_color="transparent")
+        self.grade.pack(fill="x")
         self.pecas = {}
         for k, nome in NOMES.items():
             c = ctk.CTkFrame(self.grade, fg_color=CARTAO, corner_radius=14)
-            ctk.CTkLabel(c, text=nome, font=p.f(14, True), text_color=TEXTO, height=20).pack(pady=(12, 0))
-            modelo = ctk.CTkLabel(c, text="", font=p.f(12), text_color=FRACO, height=16)
-            modelo.pack()
-            anel = ctk.CTkLabel(c, text="-", font=p.f(30, True), text_color=TEXTO, compound="center")
-            anel.pack(pady=(6, 0))
-            situacao = ctk.CTkLabel(c, text="", font=p.f(12, True), text_color=FRACO, height=18)
-            situacao.pack()
-            linhas = ctk.CTkLabel(c, text="\n", font=p.f(12), text_color=FRACO, height=34)
-            linhas.pack(pady=(2, 12))
+            c.grid_columnconfigure(1, weight=1)
+            anel = ctk.CTkLabel(c, text="-", font=p.f(26, True), text_color=TEXTO, compound="center")
+            anel.grid(row=0, column=0, rowspan=4, padx=(12, 10), pady=12)
+            t = ctk.CTkLabel(c, text=nome, font=p.f(14, True), text_color=TEXTO, anchor="w", height=20)
+            modelo = ctk.CTkLabel(c, text="", font=p.f(12), text_color=FRACO, anchor="w", height=16)
+            situacao = ctk.CTkLabel(c, text="", font=p.f(12, True), text_color=FRACO, anchor="w", height=18)
+            linhas = ctk.CTkLabel(c, text="\n", font=p.f(12), text_color=FRACO, anchor="w", justify="left", height=34)
+            for i, x in enumerate((t, modelo, situacao, linhas)):
+                x.grid(row=i, column=1, sticky="ew", padx=(0, 10), pady=(14 if not i else 0, 12 if i == 3 else 0))
             self.pecas[k] = {"cartao": c, "modelo": modelo, "anel": anel, "situacao": situacao, "linhas": linhas}
 
-        c = p.cartao(pai, "Computador")
+        c = ctk.CTkFrame(self.lado, fg_color=CARTAO, corner_radius=14)
+        c.pack(fill="x", padx=6)
+        ctk.CTkLabel(c, text="Computador", font=p.f(14, True), text_color=TEXTO, anchor="w").pack(fill="x", padx=16, pady=(10, 2))
         self.geral = ctk.CTkFrame(c, fg_color="transparent")
-        self.geral.pack(fill="x", padx=10, pady=(2, 14))
+        self.geral.pack(fill="x", padx=10, pady=(0, 12))
         self.gerais, self._caixas = {}, []
         for nome in ("Ligado há", "Internet agora", "Espaço livre", "Pico desde que abriu"):
             l = ctk.CTkFrame(self.geral, fg_color=CAMPO, corner_radius=10)
             ctk.CTkLabel(l, text=nome, font=p.f(12), text_color=FRACO, height=18).pack(pady=(10, 0))
-            self.gerais[nome] = ctk.CTkLabel(l, text="-", font=p.f(14, True), text_color=TEXTO, height=24)
+            self.gerais[nome] = ctk.CTkLabel(l, text="-", font=p.f(14, True), text_color=TEXTO, height=22)
             self.gerais[nome].pack(pady=(0, 10))
             self._caixas.append(l)
         self.tamanho()
@@ -114,11 +124,11 @@ class AbaInicio:
             valor, sufixo, palavra, cor, linhas = uso, "%", "Em uso", TEXTO, ["Temperatura sem leitura"]
         else:
             palavra, cor = ("Sem leitura", FRACO) if valor is None else estado(k, valor)
-        lado = 168 if self.p.largo else 110
+        lado = 112 if self.p.largo else 76
         jeito = valor, sufixo, cor, lado
         if self._desenho.get(k) != jeito:
             self._desenho[k] = jeito
-            q["anel"].configure(image=_anel(None if valor is None else valor / 100, cor, lado),
+            q["anel"].configure(font=self.p.f(26 if self.p.largo else 19, True), image=_anel(None if valor is None else valor / 100, cor, lado),
                                 text="-" if valor is None else f"{valor}{sufixo}")
         self._por(q["situacao"], text=palavra, text_color=cor)
         self._por(q["linhas"], text="\n".join((linhas + ["", ""])[:2]))
@@ -138,7 +148,7 @@ class AbaInicio:
         else:
             self._medidor("gpu", None, "", ["Só placas NVIDIA"])
         self._medidor("ssd", s["temp"], "°", [f"{s['uso']}% ocupado"], s["nome"])
-        self._medidor("ram", m["uso"], "%", [f"{m['usada']:.1f} de {m['total']:.0f} GB em uso".replace(".", ",")])
+        self._medidor("ram", m["uso"], "%", [f"{m['usada']:.1f} GB em uso".replace(".", ",")], f"{m['total']:.0f} GB")
         for k, x in (("CPU", c), ("GPU", g), ("SSD", s)):
             if x and x["temp"] is not None:
                 self._maior[k] = max(x["temp"], self._maior.get(k, 0))
@@ -150,15 +160,21 @@ class AbaInicio:
         self._por(self.gerais["Pico desde que abriu"], text="   ".join(f"{k} {v}°" for k in ("CPU", "GPU", "SSD") if (v := self._maior.get(k))) or "-")
 
     def tamanho(self):
-        colunas = 4 if self.p.largo else 2
-        for i in range(4):
-            self.grade.grid_columnconfigure(i, weight=int(i < colunas), uniform="peca" if i < colunas else "")
+        largo = self.p.largo
+        if self.figura:
+            self.figura.tamanho(424 if largo else 250)
+            self.c_pc.grid(row=0, column=0, padx=6, pady=(0, 0 if largo else 12), sticky="nsew")
+        ao_lado = bool(largo and self.figura)
+        self.lado.grid(row=0 if ao_lado else 1, column=1 if ao_lado else 0, sticky="new")
+        for i in (0, 1):
+            self.fora.grid_columnconfigure(i, weight=int(i == ao_lado))
+        for i in (0, 1):
+            self.grade.grid_columnconfigure(i, weight=1, uniform="peca")
+            self.geral.grid_columnconfigure(i, weight=1, uniform="geral")
         for i, q in enumerate(self.pecas.values()):
-            q["cartao"].grid(row=i // colunas, column=i % colunas, padx=6, pady=(0, 12), sticky="nsew")
-        for i in range(4):
-            self.geral.grid_columnconfigure(i, weight=int(i < colunas), uniform="geral" if i < colunas else "")
+            q["cartao"].grid(row=i // 2, column=i % 2, padx=6, pady=(0, 12), sticky="nsew")
         for i, l in enumerate(self._caixas):
-            l.grid(row=i // colunas, column=i % colunas, padx=4, pady=4, sticky="ew")
+            l.grid(row=i // 2, column=i % 2, padx=4, pady=4, sticky="ew")
         self._desenho.clear()
         self._mostrar()
 

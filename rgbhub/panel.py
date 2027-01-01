@@ -17,6 +17,7 @@ from .painel_controle import AbaControle
 from .painel_dualsense import AbaDualSense
 from .painel_inicio import AbaInicio
 from .painel_mouse import AbaMouse
+from .painel_webcam import AbaWebcam
 from .painel_teclado import AbaTeclado
 from .rolagem import Rolagem
 from .painel_teclas import NOME as TECLADO_MAGNETICO, AbaTeclas
@@ -35,7 +36,7 @@ LARGO, ALTO = (1184, 626), (500, 905)           # espaço que cada layout precis
 ESCALAS = (0.7, 2.6)
 DICAS = {"Início": "Temperaturas e uso do computador",
          "Ventoinhas": "Efeito, cor e brilho das ventoinhas e de quem acompanha elas",
-         "Periféricos": "Luz e teclas do teclado, mouse e controles",
+         "Periféricos": "Teclado, mouse, controles e webcam",
          "Fitas": "Fitas, barra do monitor e outras luzes",
          "Telinha": "Imagem, GIF ou vídeo no water cooler",
          "Ajustes": "Inicialização, conectores e suporte"}
@@ -288,6 +289,8 @@ class Painel(ctk.CTkToplevel):
         if escala != self.escala:
             self.escala = escala
             self._escalar()
+            if hasattr(self, "inicio"):
+                self.inicio.tamanho()                   # a foto do PC não cresce sozinha com o resto
 
     def _escalar(self, pagina=None):
         """Muda o tamanho de tudo. As abas escondidas esperam a vez de aparecer: recalcular todas levaria
@@ -523,7 +526,7 @@ class Painel(ctk.CTkToplevel):
 
     def _pag_perifericos(self, p):
         """Um botão para cada periférico; o escolhido ocupa o resto da aba."""
-        self.perifericos = {n: ctk.CTkFrame(p, fg_color="transparent") for n in ("Teclado", "Mouse", "Controles")}
+        self.perifericos = {n: ctk.CTkFrame(p, fg_color="transparent") for n in ("Teclado", "Mouse", "Controles", "Webcam")}
         self.seg_perif = ctk.CTkSegmentedButton(p, values=list(self.perifericos), command=self._periferico, font=self.f(13, True),
                                                 height=32, fg_color=CARTAO, unselected_color=CARTAO, unselected_hover_color=CAMPO,
                                                 selected_color=BORDA, selected_hover_color=BORDA, text_color=TEXTO,
@@ -541,6 +544,9 @@ class Painel(ctk.CTkToplevel):
         self._ver_controles()
         c.bind("<Map>", lambda e: self._ver_controles())
         self.mouse = AbaMouse(self, self.perifericos["Mouse"])
+        c = Rolagem(self.perifericos["Webcam"])
+        c.pack(fill="both", expand=True)
+        self.webcam = AbaWebcam(self, c)
         self.teclas = None                  # só existe com o teclado magnético ligado
         self._periferico("Teclado")
 

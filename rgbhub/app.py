@@ -17,7 +17,7 @@ import psutil
 import pystray
 from PIL import Image, ImageDraw
 
-from . import atualizar, config
+from . import atualizar, config, webcam
 from .dualsense import Luz
 from .leds import LedController
 from .screen import ScreenController
@@ -343,6 +343,7 @@ class App:
     def run(self):
         self.tray.run_detached()
         self.dualsense.iniciar()
+        threading.Thread(target=webcam.vigiar, args=(self.cfg["webcam"],), daemon=True).start()
         self.apply_screen()
         self.apply_leds(intro=self.cfg["leds"]["inicializacao"])
         if "--bandeja" not in sys.argv:

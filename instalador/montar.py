@@ -54,6 +54,7 @@ def lista():
     for n in ("instalar.pyw", "montar.py", "requirements.txt", "LEIA-ME.txt", "LICENCAS.txt"):
         yield r("instalador", n), "codigo-fonte/instalador/" + n
     yield from arvore(r("sensor"), "codigo-fonte/sensor")
+    yield from arvore(r("meupc"), "codigo-fonte/meupc")
     for n in ("elzinidrgb.pyw", "elzinidrgb.ico", "gerar_exe.ps1"):
         yield r(n), "codigo-fonte/" + n
     yield from arvore(os.path.join(TURING, "library"), "codigo-fonte/vendor/turing-smart-screen-python/library")
